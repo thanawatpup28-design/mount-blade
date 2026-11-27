@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Calradia 3D: Mount & Blade Tactical Prototype</title>
+<style>
+  :root {
+    --bg-dark: #0f0d0a;
+    --panel-bg: rgba(24, 20, 15, 0.92);
+    --panel-border: #8c6d3f;
+    --gold: #e6b85c;
+    --gold-bright: #ffd778;
+    --text-main: #f3ead8;
+    --text-muted: #b8aa8e;
+    --danger: #c94a38;
+    --success: #4a9c5d;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    font-family: "Noto Sans Thai", "Segoe UI", Tahoma, sans-serif;
+    overflow: hidden;
+  }
+
+  /* Portrait warning / landscape helper */
+  #rotate-banner {
+    display: none;
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    background: rgba(20, 16, 12, 0.92);
+    border: 1px solid var(--gold);
+    color: var(--gold-bright);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+
+  @media (orientation: portrait) {
+    #rotate-banner {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  #game-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+  }
+
+  /* Top Bar */
+  #top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    background: linear-gradient(180deg, rgba(16,13,10,0.96), rgba(26,21,16,0.88));
+    border-bottom: 1px solid var(--panel-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    gap: 6px;
+    z-index: 20;
+  }
+
+  .nav-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+
+  .tab-btn {
+    background: rgba(45, 36, 25, 0.85);
+    border: 1px solid #5e492a;
+    color: var(--text-muted);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn.active {
+    background: linear-gradient(180deg, #b88938, #78551d);
+    border-color: var(--gold-bright);
+    color: #fff8e7;
+    box-shadow: 0 0 10px rgba(230, 184, 92, 0.35);
+  }
+
+  .top-stats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--gold-bright);
+    white-space: nowrap;
+  }
+
+  .action-pill {
+    background: rgba(55, 42, 24, 0.92);
+    border: 1px solid var(--gold);
+    color: var(--text-main);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .action-pill:active {
+    transform: scale(0.97);
+  }
+
+  /* Overlay Views (Character, Inventory, Troop Tree, World Map) */
+  .overlay-screen {
+    position: fixed;
+    top: 44px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    pointer-events: none;
+    display: none;
+    padding: 8px;
+  }
+
+  .overlay-screen.active {
+    display: flex;
+  }
+
+  .glass-card {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px;
+    pointer-events: auto;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    overflow-y: auto;
+  }
+
+  /* Character Creator Layout */
+  #screen-character {
+    justify-content: space-between;
+    align-items: stretch;
+  }
+
+  .char-left {
+    width: 270px;
+    max-width: 44vw;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .char-right {
+    width: 310px;
+    max-width: 48vw;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sub-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+
+  .sub-tab {
+    background: #231d15;
+    border: 1px solid #594528;
+    color: var(--text-muted);
+    padding: 5px 4px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .sub-tab.active {
+    background: #8a6424;
+    border-color: var(--gold-bright);
+    color: #fff;
+  }
+
+  .culture-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .culture-card {
+    background: #1d1812;
+    border: 1px solid #544126;
+    border-radius: 7px;
+    padding: 6px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .culture-card.selected {
+    border-color: var(--gold-bright);
+    background: linear-gradient(135deg, rgba(150,108,36,0.35), rgba(30,24,17,0.95));
+  }
+
+  .culture-card .title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gold-bright);
+  }
+
+  .culture-card .desc {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    line-height: 1.3;
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 6px;
+    font-size: 11px;
+  }
+
+  .slider-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--gold);
+  }
+
+  .swatch-row {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+
+  .swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+  }
+
+  .swatch.active {
+    border-color: var(--gold-bright);
+    transform: scale(1.12);
+  }
+
+  .attr-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .attr-box {
+    background: rgba(38, 31, 22, 0.85);
+    border: 1px solid #4d3b22;
+    border-radius: 6px;
+    padding: 5px 7px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .choice-btn {
+    width: 100%;
+    background: #221c14;
+    border: 1px solid #594528;
+    color: var(--text-main);
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    text-align: left;
+    cursor: pointer;
+    margin-bottom: 4px;
+  }
+
+  .choice-btn.selected {
+    border-color: var(--gold-bright);
+    background: rgba(145, 104, 34, 0.35);
+    color: var(--gold-bright);
+  }
+
+  .primary-gold-btn {
+    background: linear-gradient(180deg, #d4a042, #8a5e19);
+    border: 1px solid var(--gold-bright);
+    color: #fff9eb;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  /* Inventory 3-Column Layout */
+  #screen-inventory {
+    justify-content: space-between;
+    align-items: stretch;
+  }
+
+  .inv-col {
+    width: 255px;
+    max-width: 34vw;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .inv-center-slots {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0 8px 6px 8px;
+    pointer-events: none;
+  }
+
+  .slot-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: auto;
+  }
+
+  .equip-slot {
+    background: rgba(20, 16, 12, 0.88);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 10.5px;
+    min-width: 122px;
+    max-width: 145px;
+  }
+
+  .equip-slot .slot-label {
+    color: var(--text-muted);
+    font-size: 9.5px;
+  }
+
+  .equip-slot .slot-val {
+    color: var(--gold-bright);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1d1812;
+    border: 1px solid #4c3b23;
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 11px;
+    cursor: pointer;
+    gap: 6px;
+  }
+
+  .item-row:hover {
+    border-color: var(--gold);
+  }
+
+  .item-price {
+    color: var(--gold-bright);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Troop Tree Screen */
+  #screen-troops {
+    justify-content: center;
+    align-items: center;
+  }
+
+  .troop-panel {
+    width: 100%;
+    max-width: 920px;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .troop-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 8px;
+  }
+
+  .troop-card {
+    background: #1d1812;
+    border: 1px solid #5c4729;
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .troop-card .t-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gold-bright);
+  }
+
+  .troop-card .t-meta {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .small-btn {
+    background: #332717;
+    border: 1px solid var(--gold);
+    color: var(--text-main);
+    padding: 4px 7px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    cursor: pointer;
+  }
+
+  /* World Map HUD */
+  #screen-map {
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .map-card {
+    width: 285px;
+    max-width: 48vw;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* Battlefield HUD */
+  #battle-hud {
+    position: fixed;
+    top: 44px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: none;
+  }
+
+  #battle-hud.active {
+    display: block;
+  }
+
+  .hud-top-left {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .bar-box {
+    background: rgba(18, 14, 10, 0.85);
+    border: 1px solid #6b522e;
+    border-radius: 7px;
+    padding: 5px 8px;
+    width: 190px;
+  }
+
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    margin-bottom: 3px;
+  }
+
+  .bar-track {
+    height: 7px;
+    background: #2b2319;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bar-fill-hp {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #b83227, #eb5e4b);
+  }
+
+  .bar-fill-st {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #b88622, #f5c84c);
+  }
+
+  .order-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .order-btn {
+    background: rgba(25, 20, 14, 0.9);
+    border: 1px solid var(--panel-border);
+    color: var(--text-main);
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    cursor: pointer;
+  }
+
+  .order-btn.active {
+    border-color: var(--gold-bright);
+    background: rgba(155, 110, 32, 0.5);
+    color: var(--gold-bright);
+  }
+
+  .hud-top-right {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    gap: 5px;
+    pointer-events: auto;
+  }
+
+  /* Virtual Joystick */
+  #joystick-zone {
+    position: absolute;
+    bottom: 16px;
+    left: 18px;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    background: rgba(20, 16, 12, 0.55);
+    border: 1.5px solid rgba(230, 184, 92, 0.65);
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  #joystick-knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    margin-top: -22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe08a, #9e6c1c);
+    border: 1px solid #fff2c6;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+    pointer-events: none;
+  }
+
+  /* Combat Controls Bottom Right */
+  .combat-controls {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .combat-btn {
+    border-radius: 12px;
+    border: 1.5px solid rgba(255,255,255,0.28);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+  }
+
+  .combat-btn:active {
+    transform: scale(0.95);
+  }
+
+  #btn-sprint {
+    background: rgba(45, 36, 22, 0.9);
+    border-color: var(--gold);
+    color: var(--gold-bright);
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  #btn-block {
+    width: 64px;
+    height: 64px;
+    background: linear-gradient(180deg, #2b639e, #1a3f66);
+    font-size: 12px;
+  }
+
+  #btn-attack {
+    width: 78px;
+    height: 78px;
+    background: linear-gradient(180deg, #e07a24, #9c420c);
+    font-size: 13px;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(16, 13, 9, 0.94);
+    border: 1px solid var(--gold);
+    color: var(--gold-bright);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    z-index: 50;
+    display: none;
+    white-space: nowrap;
+  }
+
+  #model-file-input {
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="rotate-banner">หมุนมือถือเป็นแนวนอนเพื่อมุมมองกว้างขึ้น</div>
+
+<!-- Top Navigation Bar -->
+<div id="top-bar">
+  <div class="nav-tabs">
+    <button class="tab-btn active" data-tab="character">สร้างตัวละคร</button>
+    <button class="tab-btn" data-tab="inventory">คลังอุปกรณ์</button>
+    <button class="tab-btn" data-tab="troops">สายทหาร</button>
+    <button class="tab-btn" data-tab="map">แผนที่โลก</button>
+    <button class="tab-btn" data-tab="battle">สมรภูมิ 3D</button>
+  </div>
+  <div class="top-stats">
+    <span id="stat-gold">12500 ทอง</span>
+    <span id="stat-party">13 / 40 พล</span>
+    <span id="stat-day">วันที่ 1</span>
+    <button class="action-pill" id="btn-load-3d">โหลดโมเดล 3D</button>
+    <button class="action-pill" id="btn-share">แชร์ลิงก์</button>
+  </div>
+</div>
+
+<input type="file" id="model-file-input" accept=".zip,.glb,.gltf,.obj">
+
+<!-- Screen 1: Character Creator -->
+<div id="screen-character" class="overlay-screen active">
+  <div class="glass-card char-left">
+    <div>
+      <div style="font-size:10.5px; color:var(--text-muted);" id="char-culture-label">ชาวแวนแลนเดียน (Vlandians)</div>
+      <div style="font-size:16px; font-weight:700; color:var(--gold-bright);" id="char-name-display">JAFAR</div>
+    </div>
+
+    <div class="sub-tabs">
+      <button class="sub-tab active" data-sub="culture">วัฒนธรรม</button>
+      <button class="sub-tab" data-sub="sculpt">ปั้นหน้า & รูปร่าง</button>
+      <button class="sub-tab" data-sub="family">ประวัติครอบครัว</button>
+    </div>
+
+    <div id="subpanel-culture" class="culture-grid"></div>
+
+    <div id="subpanel-sculpt" style="display:none;">
+      <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">เพศ</div>
+      <div style="display:flex; gap:6px; margin-bottom:6px;">
+        <button class="small-btn" id="btn-gender-m" style="flex:1;">ชาย</button>
+        <button class="small-btn" id="btn-gender-f" style="flex:1;">หญิง</button>
+      </div>
+
+      <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">สีผิว</div>
+      <div class="swatch-row" id="skin-swatches"></div>
+
+      <div class="slider-row">
+        <span>ส่วนสูง: <strong id="val-height">1.00</strong></span>
+        <input type="range" id="slider-height" min="0.85" max="1.15" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <span>ขนาดสันกราม / โครงหน้า: <strong id="val-jaw">1.00</strong></span>
+        <input type="range" id="slider-jaw" min="0.8" max="1.25" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <span>ความยาวผม / เครา: <strong id="val-hair">1.00</strong></span>
+        <input type="range" id="slider-hair" min="0.4" max="1.6" step="0.05" value="1.00">
+      </div>
+    </div>
+
+    <div id="subpanel-family" style="display:none;" id="family-choices-wrap">
+      <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">พื้นเพครอบครัว</div>
+      <div id="family-choices"></div>
+    </div>
+
+    <div style="display:flex; gap:6px; margin-top:auto;">
+      <button class="small-btn" id="btn-random-face">สุ่มใบหน้า</button>
+      <button class="primary-gold-btn" style="flex:1;" id="btn-go-map">ออกเดินทางสู่แผนที่โลก →</button>
+    </div>
+  </div>
+
+  <div class="glass-card char-right">
+    <div style="font-size:12px; font-weight:700; color:var(--gold-bright);">ค่าสถานะตัวละคร</div>
+    <div class="attr-list" id="attr-grid"></div>
+    <div style="font-size:11px; color:var(--text-muted); line-height:1.4;" id="char-bonus-text">
+      โบนัสประจำเผ่า: ความเร็วทัพบนที่ราบ +10%
+    </div>
+    <div style="font-size:10.5px; color:var(--gold);">
+      ลากบนพื้นที่ว่างเพื่อหมุนดูใบหน้า 3D รอบด้าน • รองรับไฟล์ .zip / .glb / .gltf / .obj
+    </div>
+  </div>
+</div>
+
+<!-- Screen 2: Inventory (3-Column) -->
+<div id="screen-inventory" class="overlay-screen">
+  <div class="glass-card inv-col">
+    <div style="font-size:12px; font-weight:700; color:var(--gold-bright);">ตลาดเมือง CHAIKAND</div>
+    <div style="font-size:10px; color:var(--text-muted);">แตะรายการเพื่อซื้อและสวมใส่ทันที</div>
+    <div id="market-list" style="display:flex; flex-direction:column; gap:5px;"></div>
+  </div>
+
+  <div class="inv-center-slots">
+    <div class="slot-stack" id="armor-slots"></div>
+    <div class="slot-stack" id="weapon-slots"></div>
+  </div>
+
+  <div class="glass-card inv-col">
+    <div style="font-size:12px; font-weight:700; color:var(--gold-bright);">สัมภาระและม้าศึก</div>
+    <div id="stash-list" style="display:flex; flex-direction:column; gap:5px;"></div>
+  </div>
+</div>
+
+<!-- Screen 3: Troop Tree -->
+<div id="screen-troops" class="overlay-screen">
+  <div class="glass-card troop-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <div style="font-size:13px; font-weight:700; color:var(--gold-bright);">สายอัปเกรดกองทัพ (Troop Tree)</div>
+        <div style="font-size:10.5px; color:var(--text-muted);">เกณฑ์พลใหม่หรือเลื่อนขั้นทหารเพื่อเพิ่มพลังรบในสมรภูมิ 3D</div>
+      </div>
+      <button class="small-btn" id="btn-recruit-all">+ เกณฑ์พลอาสา (100 ทอง/คน)</button>
+    </div>
+    <div class="troop-grid" id="troop-grid"></div>
+  </div>
+</div>
+
+<!-- Screen 4: World Map HUD -->
+<div id="screen-map" class="overlay-screen">
+  <div class="glass-card map-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="color:var(--gold-bright); font-size:12.5px;">แผนที่โลก CALRADIA</strong>
+      <span style="font-size:10px; background:#233b28; color:#8ce09e; padding:2px 7px; border-radius:999px;" id="map-zone-badge">ทุ่งหญ้า</span>
+    </div>
+    <div style="font-size:10.5px; color:var(--text-muted); line-height:1.35;">
+      แตะบนแผนที่เพื่อเดินทัพไปยังเมือง หมู่บ้าน หรือเข้าปะทะกองโจรเพื่อเปิดฉากสู้ 3D
+    </div>
+    <div id="map-locations" style="display:flex; flex-direction:column; gap:5px;"></div>
+    <button class="primary-gold-btn" id="btn-start-battle-from-map">เข้าสู่สมรภูมิ 3D ทันที</button>
+  </div>
+</div>
+
+<!-- Screen 5: 3D Battlefield HUD -->
+<div id="battle-hud">
+  <div class="hud-top-left">
+    <div class="bar-box">
+      <div class="bar-label"><span>พลังชีวิต (HP)</span><span id="hp-text">100 / 100</span></div>
+      <div class="bar-track"><div class="bar-fill-hp" id="hp-bar"></div></div>
+    </div>
+    <div class="bar-box">
+      <div class="bar-label"><span>ความอึด (Stamina)</span><span id="st-text">100 / 100</span></div>
+      <div class="bar-track"><div class="bar-fill-st" id="st-bar"></div></div>
+    </div>
+    <div class="order-row">
+      <button class="order-btn active" data-order="charge">F1 บุกโจมตี</button>
+      <button class="order-btn" data-order="follow">F2 ตามข้ามา</button>
+      <button class="order-btn" data-order="hold">F3 ตั้งแถว</button>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <button class="action-pill" id="btn-mount-toggle">ขี่ม้า / ลงจากม้า</button>
+    <button class="action-pill" id="btn-cam-toggle">มุมมอง: บุคคลที่ 3</button>
+  </div>
+
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <div class="combat-controls">
+    <button class="combat-btn" id="btn-sprint">ควบม้า / วิ่งเร็ว</button>
+    <button class="combat-btn" id="btn-block">ตั้งการ์ด</button>
+    <button class="combat-btn" id="btn-attack">ฟันดาบ</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+
+// ---------------- Game State ----------------
+const state = {
+  tab: 'character',
+  subTab: 'culture',
+  gold: 12500,
+  day: 1,
+  hp: 100,
+  maxHp: 100,
+  stamina: 100,
+  maxStamina: 100,
+  mounted: true,
+  cameraMode: 'third', // 'third', 'first', 'top'
+  order: 'charge', // 'charge', 'follow', 'hold'
+  sprinting: false,
+  blocking: false,
+  attackTimer: 0,
+  character: {
+    name: 'JAFAR',
+    culture: 'Vlandians',
+    gender: 'male',
+    skinHex: '#d4a373',
+    height: 1.0,
+    jaw: 1.0,
+    hairScale: 1.0,
+    family: 'Warrior-slaves',
+    attrs: { Vigor: 4, Control: 3, Endurance: 4, Cunning: 3, Social: 3, Intelligence: 2 }
+  },
+  equipment: {
+    helmet: 'หมวกเหล็กอัศวิน',
+    armor: 'Imperial Lamellar Armor',
+    gauntlets: 'Royal Gauntlets',
+    boots: 'Royal Greaves',
+    mount: 'Steppe Warhorse',
+    weapon: 'Simple Sabre (ดาบโค้ง)',
+    shield: 'Heraldic Kite Shield',
+    bow: 'Steppe Recurve Bow'
+  },
+  stash: [
+    'Imperial Lamellar Armor',
+    'Steppe Warhorse',
+    'Simple Sabre (ดาบโค้ง)',
+    'Heraldic Kite Shield'
+  ],
+  troops: [
+    { id: 'recruit', name: 'พลอาสา (Tier 1)', count: 6, tier: 1, nextId: 'infantry', costUpgrade: 150, hp: 55, dmg: 12, mounted: false },
+    { id: 'infantry', name: 'ทหารราบโล่เหล็ก (Tier 3)', count: 4, tier: 3, nextId: 'guard', costUpgrade: 320, hp: 95, dmg: 22, mounted: false },
+    { id: 'guard', name: 'องครักษ์เกราะหนัก (Tier 5)', count: 2, tier: 5, nextId: null, costUpgrade: 0, hp: 140, dmg: 34, mounted: false },
+    { id: 'cavalry', name: 'ทหารม้าโจมตี (Tier 4)', count: 1, tier: 4, nextId: null, costUpgrade: 0, hp: 125, dmg: 30, mounted: true }
+  ],
+  customHorseTemplate: null,
+  customHeroTemplate: null,
+  mapPos: new THREE.Vector3(-12, 0, 8),
+  mapTarget: null
+};
+
+const CULTURES = [
+  { id: 'Vlandians', th: 'ชาวแวนแลนเดียน', bonus: 'ความเร็วทัพบนที่ราบ +10%', attrBoost: { Vigor: 1, Endurance: 1 } },
+  { id: 'Sturgians', th: 'ชาวสเตอร์เจียน', bonus: 'เดินทัพในเขตหิมะไวขึ้น +10%', attrBoost: { Vigor: 1, Control: 1 } },
+  { id: 'Empire', th: 'จักรวรรดิคาลราเดีย', bonus: 'ค่าก่อสร้างและบำรุงเมืองลดลง', attrBoost: { Intelligence: 1, Social: 1 } },
+  { id: 'Aserai', th: 'ชาวอาเซไร', bonus: 'คาราวานค้าขายทำกำไรเพิ่ม +15%', attrBoost: { Social: 1, Cunning: 1 } },
+  { id: 'Khuzaits', th: 'ชาวคูเซตต์', bonus: 'ความเร็วทหารม้าบนแผนที่ +10%', attrBoost: { Control: 1, Endurance: 1 } },
+  { id: 'Battanians', th: 'ชาวบัตตาเนียน', bonus: 'ลดบทลงโทษความเร็วในป่า +10%', attrBoost: { Cunning: 1, Control: 1 } }
+];
+
+const FAMILIES = [
+  { id: 'Warrior-slaves', label: 'นักรบผู้ถูกปลดปล่อย (+Vigor, +Endurance)', boost: { Vigor: 1, Endurance: 1 } },
+  { id: 'Kinsfolk of an emir', label: 'เชื้อสายขุนนางแห่งทะเลทราย (+Social, +Vigor)', boost: { Social: 1, Vigor: 1 } },
+  { id: 'Urban merchants', label: 'ตระกูลพ่อค้าเมืองใหญ่ (+Intelligence, +Social)', boost: { Intelligence: 1, Social: 1 } },
+  { id: 'Foresters', label: 'พรานป่าแห่งเขตขุนเขา (+Control, +Cunning)', boost: { Control: 1, Cunning: 1 } }
+];
+
+const MARKET_ITEMS = [
+  { name: 'Simple Sabre (ดาบโค้ง)', type: 'อาวุธระยะประชิด', slot: 'weapon', price: 862 },
+  { name: 'Heraldic Kite Shield', type: 'โล่ป้องกัน', slot: 'shield', price: 640 },
+  { name: 'Steppe Warhorse', type: 'ม้าศึก', slot: 'mount', price: 1450 },
+  { name: 'Imperial Lamellar Armor', type: 'ชุดเกราะลำตัว', slot: 'armor', price: 1920 },
+  { name: 'Royal Gauntlets', type: 'ถุงมือเกราะ', slot: 'gauntlets', price: 420 }
+];
+
+const SKIN_COLORS = ['#f2d2b6', '#d4a373', '#b88354', '#8c5a32', '#5e3a20'];
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+
+// ---------------- Three.js Setup ----------------
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#7ca3c4');
+scene.fog = new THREE.FogExp2('#9ab8cf', 0.0045);
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 450);
+
+// Lighting (Bright, clear outdoor & showcase lighting)
+const hemiLight = new THREE.HemisphereLight('#e8f2fc', '#5e533e', 1.15);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight('#fff4dc', 1.8);
+dirLight.position.set(35, 55, 28);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+dirLight.shadow.camera.near = 5;
+dirLight.shadow.camera.far = 180;
+const d = 45;
+dirLight.shadow.camera.left = -d;
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d;
+dirLight.shadow.camera.bottom = -d;
+scene.add(dirLight);
+
+// Groups for different modes
+const showcaseGroup = new THREE.Group();
+const worldGroup = new THREE.Group();
+const battleGroup = new THREE.Group();
+scene.add(showcaseGroup);
+scene.add(worldGroup);
+scene.add(battleGroup);
+
+// ---------------- Sculpted 3D Character & Horse Builder ----------------
+function createSculptedWarrior(opts = {}) {
+  const skinColor = new THREE.Color(opts.skinHex || '#d4a373');
+  const armorColor = new THREE.Color(opts.armorHex || '#7d5a2b');
+  const clothColor = new THREE.Color(opts.clothHex || '#6e2620');
+  const hairColor = new THREE.Color(opts.hairHex || '#3b2414');
+  const jawScale = opts.jaw || 1.0;
+  const hairScale = opts.hairScale || 1.0;
+
+  const root = new THREE.Group();
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.65, metalness: 0.02 });
+  const armorMat = new THREE.MeshStandardMaterial({ color: armorColor, roughness: 0.35, metalness: 0.72 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: '#d4a84f', roughness: 0.3, metalness: 0.85 });
+  const clothMat = new THREE.MeshStandardMaterial({ color: clothColor, roughness: 0.8, metalness: 0.05 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.75, metalness: 0.05 });
+
+  // Legs & Greaves
+  [-0.14, 0.14].forEach((xPos) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.068, 0.78, 14), armorMat);
+    leg.position.set(xPos, 0.39, 0);
+    leg.castShadow = true;
+    root.add(leg);
+
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.24), trimMat);
+    boot.position.set(xPos, 0.07, 0.04);
+    boot.castShadow = true;
+    root.add(boot);
+  });
+
+  // Torso & Lamellar Cuirass
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.62, 16), armorMat);
+  torso.position.set(0, 1.08, 0);
+  torso.castShadow = true;
+  root.add(torso);
+
+  // Tunic skirt
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.31, 0.34, 16, 1, true), clothMat);
+  skirt.material.side = THREE.DoubleSide;
+  skirt.position.set(0, 0.68, 0);
+  skirt.castShadow = true;
+  root.add(skirt);
+
+  // Shoulder Pauldrons
+  [-0.29, 0.29].forEach((xPos) => {
+    const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), armorMat);
+    pauldron.position.set(xPos, 1.32, 0);
+    pauldron.rotation.z = xPos < 0 ? 0.35 : -0.35;
+    pauldron.castShadow = true;
+    root.add(pauldron);
+  });
+
+  // Arms & Gauntlets
+  const armGroupL = new THREE.Group();
+  armGroupL.position.set(-0.31, 1.28, 0);
+  const armMeshL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.52, 12), skinMat);
+  armMeshL.position.set(0, -0.25, 0.05);
+  armMeshL.rotation.x = -0.2;
+  armMeshL.castShadow = true;
+  armGroupL.add(armMeshL);
+
+  if (opts.withShield) {
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 18), clothMat);
+    shield.rotation.z = Math.PI / 2;
+    shield.position.set(-0.08, -0.32, 0.14);
+    shield.castShadow = true;
+    armGroupL.add(shield);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.022, 8, 20), trimMat);
+    rim.rotation.y = Math.PI / 2;
+    rim.position.set(-0.06, -0.32, 0.14);
+    armGroupL.add(rim);
+  }
+  root.add(armGroupL);
+
+  const armGroupR = new THREE.Group();
+  armGroupR.position.set(0.31, 1.28, 0);
+  const armMeshR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.52, 12), skinMat);
+  armMeshR.position.set(0, -0.25, 0.06);
+  armMeshR.rotation.x = -0.35;
+  armMeshR.castShadow = true;
+  armGroupR.add(armMeshR);
+
+  // Sword in right hand
+  const swordGroup = new THREE.Group();
+  swordGroup.position.set(0, -0.46, 0.18);
+  swordGroup.rotation.x = Math.PI * 0.35;
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.04), trimMat);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.76, 0.012), new THREE.MeshStandardMaterial({ color: '#d9e2ec', metalness: 0.88, roughness: 0.22 }));
+  blade.position.set(0, 0.4, 0);
+  blade.castShadow = true;
+  swordGroup.add(hilt, blade);
+  armGroupR.add(swordGroup);
+  root.add(armGroupR);
+
+  // Sculpted 3D Head (Cranium, Cheekbones, Jaw, Nose, Eyes, Eyebrows, Ears, Hair/Beard)
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.56, 0.02);
+
+  // Cranium + Jaw
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 16), skinMat);
+  cranium.scale.set(0.96 * jawScale, 1.08, 1.04);
+  cranium.castShadow = true;
+  headGroup.add(cranium);
+
+  const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.125 * jawScale, 0.082 * jawScale, 0.12, 14), skinMat);
+  jaw.position.set(0, -0.09, 0.025);
+  jaw.castShadow = true;
+  headGroup.add(jaw);
+
+  // Nose bridge & tip
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.065, 8), skinMat);
+  nose.position.set(0, -0.005, 0.155);
+  nose.rotation.x = Math.PI * 0.42;
+  headGroup.add(nose);
+
+  // Eyebrows & 3D Eyes
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8f9fa', roughness: 0.3 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.2 });
+  [-0.048, 0.048].forEach((ex) => {
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.014, 0.02), hairMat);
+    brow.position.set(ex, 0.032, 0.132);
+    brow.rotation.z = ex < 0 ? -0.1 : 0.1;
+    headGroup.add(brow);
+
+    const eyeBall = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), eyeWhiteMat);
+    eyeBall.position.set(ex, 0.012, 0.132);
+    headGroup.add(eyeBall);
+
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 8), pupilMat);
+    pupil.position.set(ex, 0.012, 0.147);
+    headGroup.add(pupil);
+  });
+
+  // Ears
+  [-0.142 * jawScale, 0.142 * jawScale].forEach((earX) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), skinMat);
+    ear.scale.set(0.45, 1.15, 0.75);
+    ear.position.set(earX, 0.0, 0.0);
+    headGroup.add(ear);
+  });
+
+  // Hair & Beard
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.154, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+  hairCap.scale.set(1.02 * jawScale, 1.05, 1.06);
+  hairCap.position.set(0, 0.015, -0.01);
+  headGroup.add(hairCap);
+
+  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.22 * jawScale, 0.18 * hairScale, 0.09), hairMat);
+  hairBack.position.set(0, -0.06 * hairScale, -0.11);
+  headGroup.add(hairBack);
+
+  if (opts.withBeard !== false) {
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.105 * jawScale, 0.14 * hairScale, 12), hairMat);
+    beard.rotation.x = Math.PI;
+    beard.position.set(0, -0.135, 0.04);
+    headGroup.add(beard);
+  }
+
+  root.add(headGroup);
+
+  root.userData = { armGroupR, armGroupL, headGroup };
+  return root;
+}
+
+function createSculptedWarhorse(coatHex = '#6e472b', bardingHex = '#8c2d19') {
+  const root = new THREE.Group();
+  const coatMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.65, metalness: 0.05 });
+  const maneMat = new THREE.MeshStandardMaterial({ color: '#241810', roughness: 0.8 });
+  const bardingMat = new THREE.MeshStandardMaterial({ color: bardingHex, roughness: 0.38, metalness: 0.65 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#d4a84f', roughness: 0.3, metalness: 0.85 });
+
+  // Barrel & Barding
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 1.18, 16), coatMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 1.02, 0);
+  barrel.castShadow = true;
+  root.add(barrel);
+
+  const blanket = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.82, 16, 1, true), bardingMat);
+  blanket.material.side = THREE.DoubleSide;
+  blanket.rotation.x = Math.PI / 2;
+  blanket.position.set(0, 1.03, -0.05);
+  blanket.castShadow = true;
+  root.add(blanket);
+
+  // Saddle
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.36), goldMat);
+  saddle.position.set(0, 1.38, 0.02);
+  saddle.castShadow = true;
+  root.add(saddle);
+
+  // 4 Legs
+  const legPositions = [
+    [-0.2, 0.48, 0.44],
+    [0.2, 0.48, 0.44],
+    [-0.21, 0.48, -0.44],
+    [0.21, 0.48, -0.44]
+  ];
+  const legs = [];
+  legPositions.forEach(([x, y, z]) => {
+    const legGroup = new THREE.Group();
+    legGroup.position.set(x, y * 2, z);
+    const legMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.92, 10), coatMat);
+    legMesh.position.set(0, -0.46, 0);
+    legMesh.castShadow = true;
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.09, 10), maneMat);
+    hoof.position.set(0, -0.9, 0);
+    legGroup.add(legMesh, hoof);
+    root.add(legGroup);
+    legs.push(legGroup);
+  });
+
+  // Neck & Head
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.62, 12), coatMat);
+  neck.position.set(0, 1.36, 0.56);
+  neck.rotation.x = 0.55;
+  neck.castShadow = true;
+  root.add(neck);
+
+  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.56, 0.14), maneMat);
+  mane.position.set(0, 1.42, 0.48);
+  mane.rotation.x = 0.55;
+  root.add(mane);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.48), coatMat);
+  head.position.set(0, 1.56, 0.86);
+  head.rotation.x = 0.72;
+  head.castShadow = true;
+  root.add(head);
+
+  const chanfron = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.42), bardingMat);
+  chanfron.position.set(0, 1.63, 0.85);
+  chanfron.rotation.x = 0.72;
+  root.add(chanfron);
+
+  // Ears
+  [-0.08, 0.08].forEach((ex) => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.13, 8), coatMat);
+    ear.position.set(ex, 1.76, 0.72);
+    ear.rotation.x = 0.25;
+    root.add(ear);
+  });
+
+  // Tail
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.65, 10), maneMat);
+  tail.position.set(0, 0.92, -0.76);
+  tail.rotation.x = 0.35;
+  tail.castShadow = true;
+  root.add(tail);
+
+  root.userData = { legs };
+  return root;
+}
+
+// ---------------- Build Showcase Scene (Character + Horse on Stone Pedestal) ----------------
+const pedestal = new THREE.Mesh(
+  new THREE.CylinderGeometry(2.3, 2.5, 0.28, 36),
+  new THREE.MeshStandardMaterial({ color: '#7a7468', roughness: 0.82, metalness: 0.1 })
+);
+pedestal.position.set(0, -0.14, 0);
+pedestal.receiveShadow = true;
+showcaseGroup.add(pedestal);
+
+const showcaseFloor = new THREE.Mesh(
+  new THREE.CircleGeometry(35, 36),
+  new THREE.MeshStandardMaterial({ color: '#4c5844', roughness: 0.9 })
+);
+showcaseFloor.rotation.x = -Math.PI / 2;
+showcaseFloor.position.y = -0.28;
+showcaseFloor.receiveShadow = true;
+showcaseGroup.add(showcaseFloor);
+
+const heroRig = new THREE.Group();
+let currentHeroMesh = createSculptedWarrior({ withShield: true });
+let currentHorseMesh = createSculptedWarhorse();
+currentHorseMesh.position.set(1.15, 0, -0.35);
+currentHorseMesh.rotation.y = -0.45;
+currentHeroMesh.position.set(-0.45, 0, 0.25);
+currentHeroMesh.rotation.y = 0.25;
+heroRig.add(currentHeroMesh, currentHorseMesh);
+showcaseGroup.add(heroRig);
+
+function rebuildShowcaseMeshes() {
+  heroRig.remove(currentHeroMesh);
+  heroRig.remove(currentHorseMesh);
+
+  if (state.customHeroTemplate) {
+    currentHeroMesh = state.customHeroTemplate.clone(true);
+  } else {
+    currentHeroMesh = createSculptedWarrior({
+      skinHex: state.character.skinHex,
+      jaw: state.character.jaw,
+      hairScale: state.character.hairScale,
+      withBeard: state.character.gender === 'male',
+      withShield: true
+    });
+  }
+  currentHeroMesh.scale.multiplyScalar(state.character.height);
+  currentHeroMesh.position.set(-0.45, 0, 0.25);
+  currentHeroMesh.rotation.y = 0.25;
+
+  if (state.customHorseTemplate) {
+    currentHorseMesh = state.customHorseTemplate.clone(true);
+  } else {
+    currentHorseMesh = createSculptedWarhorse();
+  }
+  currentHorseMesh.position.set(1.15, 0, -0.35);
+  currentHorseMesh.rotation.y = -0.45;
+
+  heroRig.add(currentHeroMesh, currentHorseMesh);
+}
+
+// ---------------- Build World Map Scene ----------------
+const mapGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(140, 140, 24, 24),
+  new THREE.MeshStandardMaterial({ color: '#6b9454', roughness: 0.9 })
+);
+mapGround.rotation.x = -Math.PI / 2;
+mapGround.receiveShadow = true;
+worldGroup.add(mapGround);
+
+const desertPatch = new THREE.Mesh(
+  new THREE.CircleGeometry(28, 24),
+  new THREE.MeshStandardMaterial({ color: '#d1b06b', roughness: 0.9 })
+);
+desertPatch.rotation.x = -Math.PI / 2;
+desertPatch.position.set(32, 0.03, -24);
+worldGroup.add(desertPatch);
+
+const snowPatch = new THREE.Mesh(
+  new THREE.CircleGeometry(26, 24),
+  new THREE.MeshStandardMaterial({ color: '#dce8f2', roughness: 0.85 })
+);
+snowPatch.rotation.x = -Math.PI / 2;
+snowPatch.position.set(-34, 0.03, -28);
+worldGroup.add(snowPatch);
+
+const MAP_NODES = [
+  { name: 'เมืองหลวง Chaikand', zone: 'ทุ่งหญ้า', pos: new THREE.Vector3(-12, 0.4, 8), color: '#e6b85c', action: 'market' },
+  { name: 'หมู่บ้าน Elen', zone: 'ทุ่งหญ้า', pos: new THREE.Vector3(10, 0.4, 14), color: '#78b867', action: 'recruit' },
+  { name: 'ค่ายโจรป่า (Forest Bandits)', zone: 'ทุ่งหญ้า', pos: new THREE.Vector3(18, 0.4, -6), color: '#c94a38', action: 'battle' },
+  { name: 'ป้อมทะเลทราย Quyaz', zone: 'ทะเลทราย', pos: new THREE.Vector3(32, 0.4, -24), color: '#d49a45', action: 'market' },
+  { name: 'เมืองหิมะ Revyl', zone: 'เขตหิมะ', pos: new THREE.Vector3(-34, 0.4, -28), color: '#8ab8e6', action: 'battle' }
+];
+
+MAP_NODES.forEach((node) => {
+  const tower = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.4, 1.8, 2.4, 12),
+    new THREE.MeshStandardMaterial({ color: node.color, roughness: 0.6 })
+  );
+  tower.position.copy(node.pos);
+  tower.castShadow = true;
+  worldGroup.add(tower);
+});
+
+const playerMarker = new THREE.Mesh(
+  new THREE.ConeGeometry(1.5, 3.2, 12),
+  new THREE.MeshStandardMaterial({ color: '#ffd778', emissive: '#5c4108', roughness: 0.4 })
+);
+playerMarker.position.copy(state.mapPos).setY(1.6);
+worldGroup.add(playerMarker);
+
+const targetRing = new THREE.Mesh(
+  new THREE.RingGeometry(1.4, 2.0, 24),
+  new THREE.MeshBasicMaterial({ color: '#ffd778', side: THREE.DoubleSide })
+);
+targetRing.rotation.x = -Math.PI / 2;
+targetRing.position.y = 0.06;
+targetRing.visible = false;
+worldGroup.add(targetRing);
+
+// ---------------- Build 3D Battlefield Scene ----------------
+const battleGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(180, 180),
+  new THREE.MeshStandardMaterial({ color: '#6c8f4f', roughness: 0.92 })
+);
+battleGround.rotation.x = -Math.PI / 2;
+battleGround.receiveShadow = true;
+battleGroup.add(battleGround);
+
+// Distant mountains & trees
+for (let i = 0; i < 24; i++) {
+  const angle = (i / 24) * Math.PI * 2;
+  const dist = 58 + (i % 3) * 10;
+  const mtn = new THREE.Mesh(
+    new THREE.ConeGeometry(9 + (i % 4) * 2.5, 16 + (i % 5) * 3, 7),
+    new THREE.MeshStandardMaterial({ color: '#7d8a94', roughness: 0.95 })
+  );
+  mtn.position.set(Math.cos(angle) * dist, 7, Math.sin(angle) * dist);
+  battleGroup.add(mtn);
+}
+
+for (let i = 0; i < 18; i++) {
+  const t = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.4, 8), new THREE.MeshStandardMaterial({ color: '#593d26' }));
+  trunk.position.y = 0.7;
+  const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3.2, 8), new THREE.MeshStandardMaterial({ color: '#3f6e33' }));
+  foliage.position.y = 2.7;
+  foliage.castShadow = true;
+  t.add(trunk, foliage);
+  t.position.set(((i * 17) % 70) - 35, 0, ((i * 29) % 70) - 35);
+  battleGroup.add(t);
+}
+
+// Player Avatar + Mount in Battle
+const battlePlayerRig = new THREE.Group();
+let battleHeroMesh = createSculptedWarrior({ withShield: true });
+let battleHorseMesh = createSculptedWarhorse();
+battlePlayerRig.add(battleHorseMesh, battleHeroMesh);
+battlePlayerRig.position.set(0, 0, 14);
+battleGroup.add(battlePlayerRig);
+
+function syncBattleMountVisual() {
+  battleHorseMesh.visible = state.mounted;
+  battleHeroMesh.position.y = state.mounted ? 0.62 : 0;
+  document.getElementById('btn-mount-toggle').textContent = state.mounted ? 'ลงจากม้า [T]' : 'ขึ้นขี่ม้า [T]';
+}
+syncBattleMountVisual();
+
+// Allied & Enemy Units
+const allies = [];
+const enemies = [];
+
+function spawnBattleUnits() {
+  allies.forEach((u) => battleGroup.remove(u.mesh));
+  enemies.forEach((u) => battleGroup.remove(u.mesh));
+  allies.length = 0;
+  enemies.length = 0;
+
+  for (let i = 0; i < 6; i++) {
+    const m = createSculptedWarrior({
+      armorHex: '#6a737d',
+      clothHex: '#2b599e',
+      withShield: true
+    });
+    m.position.set((i - 2.5) * 2.4, 0, 10);
+    battleGroup.add(m);
+    allies.push({ mesh: m, hp: 80, offsetX: (i - 2.5) * 2.4, offsetZ: -3.5 });
+  }
+
+  for (let i = 0; i < 6; i++) {
+    const m = createSculptedWarrior({
+      armorHex: '#5c4328',
+      clothHex: '#9c2c23',
+      withShield: i % 2 === 0
+    });
+    m.position.set((i - 2.5) * 2.8, 0, -14 - (i % 2) * 3);
+    m.rotation.y = Math.PI;
+    battleGroup.add(m);
+    enemies.push({ mesh: m, hp: 65, atkCooldown: 1 + (i % 3) * 0.5 });
+  }
+}
+spawnBattleUnits();
+
+// ---------------- UI Rendering & Interactions ----------------
+function switchTab(tabName) {
+  state.tab = tabName;
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.overlay-screen').forEach((s) => s.classList.remove('active'));
+  document.getElementById('battle-hud').classList.remove('active');
+
+  showcaseGroup.visible = false;
+  worldGroup.visible = false;
+  battleGroup.visible = false;
+
+  if (tabName === 'character') {
+    showcaseGroup.visible = true;
+    document.getElementById('screen-character').classList.add('active');
+  } else if (tabName === 'inventory') {
+    showcaseGroup.visible = true;
+    document.getElementById('screen-inventory').classList.add('active');
+    renderInventory();
+  } else if (tabName === 'troops') {
+    showcaseGroup.visible = true;
+    document.getElementById('screen-troops').classList.add('active');
+    renderTroops();
+  } else if (tabName === 'map') {
+    worldGroup.visible = true;
+    document.getElementById('screen-map').classList.add('active');
+    renderMapNodes();
+  } else if (tabName === 'battle') {
+    battleGroup.visible = true;
+    document.getElementById('battle-hud').classList.add('active');
+  }
+  updateTopStats();
+}
+
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+function updateTopStats() {
+  const totalTroops = state.troops.reduce((sum, t) => sum + t.count, 0);
+  document.getElementById('stat-gold').textContent = `${state.gold} ทอง`;
+  document.getElementById('stat-party').textContent = `${totalTroops} / 40 พล`;
+  document.getElementById('stat-day').textContent = `วันที่ ${state.day}`;
+}
+
+// Character UI
+function renderCharacterUI() {
+  const curObj = CULTURES.find((c) => c.id === state.character.culture) || CULTURES[0];
+  document.getElementById('char-culture-label').textContent = `${curObj.th} (${curObj.id})`;
+  document.getElementById('char-bonus-text').textContent = `โบนัสประจำเผ่า: ${curObj.bonus}`;
+
+  const cGrid = document.getElementById('subpanel-culture');
+  cGrid.innerHTML = '';
+  CULTURES.forEach((c) => {
+    const div = document.createElement('div');
+    div.className = 'culture-card' + (c.id === state.character.culture ? ' selected' : '');
+    div.innerHTML = `<div class="title">${c.id}</div><div class="desc">${c.th}<br>${c.bonus}</div>`;
+    div.addEventListener('click', () => {
+      state.character.culture = c.id;
+      renderCharacterUI();
+      showToast(`เลือกวัฒนธรรม ${c.th}`);
+    });
+    cGrid.appendChild(div);
+  });
+
+  const fList = document.getElementById('family-choices');
+  fList.innerHTML = '';
+  FAMILIES.forEach((f) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn' + (f.id === state.character.family ? ' selected' : '');
+    btn.textContent = f.label;
+    btn.addEventListener('click', () => {
+      state.character.family = f.id;
+      Object.entries(f.boost).forEach(([k, v]) => {
+        state.character.attrs[k] = (state.character.attrs[k] || 2) + v;
+      });
+      renderCharacterUI();
+      showToast(`อัปเดตประวัติครอบครัว: ${f.id}`);
+    });
+    fList.appendChild(btn);
+  });
+
+  const swatchWrap = document.getElementById('skin-swatches');
+  swatchWrap.innerHTML = '';
+  SKIN_COLORS.forEach((hex) => {
+    const s = document.createElement('div');
+    s.className = 'swatch' + (state.character.skinHex === hex ? ' active' : '');
+    s.style.background = hex;
+    s.addEventListener('click', () => {
+      state.character.skinHex = hex;
+      rebuildShowcaseMeshes();
+      renderCharacterUI();
+    });
+    swatchWrap.appendChild(s);
+  });
+
+  const attrGrid = document.getElementById('attr-grid');
+  attrGrid.innerHTML = '';
+  Object.entries(state.character.attrs).forEach(([k, v]) => {
+    const box = document.createElement('div');
+    box.className = 'attr-box';
+    box.innerHTML = `<span>${k}</span><strong>${v}</strong>`;
+    attrGrid.appendChild(box);
+  });
+}
+
+document.querySelectorAll('.sub-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sub-tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const sub = btn.dataset.sub;
+    document.getElementById('subpanel-culture').style.display = sub === 'culture' ? 'grid' : 'none';
+    document.getElementById('subpanel-sculpt').style.display = sub === 'sculpt' ? 'block' : 'none';
+    document.getElementById('subpanel-family').style.display = sub === 'family' ? 'block' : 'none';
+  });
+});
+
+document.getElementById('slider-height').addEventListener('input', (e) => {
+  state.character.height = parseFloat(e.target.value);
+  document.getElementById('val-height').textContent = state.character.height.toFixed(2);
+  rebuildShowcaseMeshes();
+});
+
+document.getElementById('slider-jaw').addEventListener('input', (e) => {
+  state.character.jaw = parseFloat(e.target.value);
+  document.getElementById('val-jaw').textContent = state.character.jaw.toFixed(2);
+  rebuildShowcaseMeshes();
+});
+
+document.getElementById('slider-hair').addEventListener('input', (e) => {
+  state.character.hairScale = parseFloat(e.target.value);
+  document.getElementById('val-hair').textContent = state.character.hairScale.toFixed(2);
+  rebuildShowcaseMeshes();
+});
+
+document.getElementById('btn-gender-m').addEventListener('click', () => {
+  state.character.gender = 'male';
+  rebuildShowcaseMeshes();
+});
+document.getElementById('btn-gender-f').addEventListener('click', () => {
+  state.character.gender = 'female';
+  rebuildShowcaseMeshes();
+});
+
+document.getElementById('btn-random-face').addEventListener('click', () => {
+  state.character.skinHex = SKIN_COLORS[Math.floor(Math.random() * SKIN_COLORS.length)];
+  state.character.jaw = +(0.85 + Math.random() * 0.35).toFixed(2);
+  state.character.hairScale = +(0.6 + Math.random() * 0.8).toFixed(2);
+  document.getElementById('slider-jaw').value = state.character.jaw;
+  document.getElementById('slider-hair').value = state.character.hairScale;
+  document.getElementById('val-jaw').textContent = state.character.jaw.toFixed(2);
+  document.getElementById('val-hair').textContent = state.character.hairScale.toFixed(2);
+  rebuildShowcaseMeshes();
+  renderCharacterUI();
+  showToast('สุ่มโครงหน้า 3D ใหม่แล้ว');
+});
+
+document.getElementById('btn-go-map').addEventListener('click', () => switchTab('map'));
+
+// Inventory UI
+function renderInventory() {
+  const armorWrap = document.getElementById('armor-slots');
+  armorWrap.innerHTML = [
+    ['หมวกเกราะ', state.equipment.helmet],
+    ['เกราะลำตัว', state.equipment.armor],
+    ['ถุงมือเกราะ', state.equipment.gauntlets],
+    ['รองเท้าเกราะ', state.equipment.boots],
+    ['ม้าศึก', state.equipment.mount]
+  ].map(([lbl, val]) => `<div class="equip-slot"><div class="slot-label">${lbl}</div><div class="slot-val">${val}</div></div>`).join('');
+
+  const weaponWrap = document.getElementById('weapon-slots');
+  weaponWrap.innerHTML = [
+    ['อาวุธหลัก', state.equipment.weapon],
+    ['โล่ป้องกัน', state.equipment.shield],
+    ['อาวุธยิง', state.equipment.bow]
+  ].map(([lbl, val]) => `<div class="equip-slot"><div class="slot-label">${lbl}</div><div class="slot-val">${val}</div></div>`).join('');
+
+  const mList = document.getElementById('market-list');
+  mList.innerHTML = '';
+  MARKET_ITEMS.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `<div><div style="font-weight:600;">${item.name}</div><div style="font-size:9.5px; color:var(--text-muted);">${item.type}</div></div><div class="item-price">${item.price}</div>`;
+    row.addEventListener('click', () => {
+      if (state.gold < item.price) {
+        showToast('ทองไม่พอซื้อไอเทมนี้');
+        return;
+      }
+      state.gold -= item.price;
+      state.equipment[item.slot] = item.name;
+      state.stash.unshift(item.name);
+      updateTopStats();
+      renderInventory();
+      showToast(`ซื้อและสวมใส่ ${item.name}`);
+    });
+    mList.appendChild(row);
+  });
+
+  const sList = document.getElementById('stash-list');
+  sList.innerHTML = state.stash.map((s) => `<div class="item-row"><span>${s}</span><span style="color:var(--success); font-size:10px;">พร้อมใช้</span></div>`).join('');
+}
+
+// Troop Tree UI
+function renderTroops() {
+  const grid = document.getElementById('troop-grid');
+  grid.innerHTML = '';
+  state.troops.forEach((tr) => {
+    const card = document.createElement('div');
+    card.className = 'troop-card';
+    const upgradeHtml = tr.nextId
+      ? `<button class="small-btn" data-up="${tr.id}">เลื่อนยศ (${tr.costUpgrade} ทอง)</button>`
+      : `<span style="font-size:10px; color:var(--gold);">ยศสูงสุด</span>`;
+    card.innerHTML = `
+      <div>
+        <div class="t-name">${tr.name}</div>
+        <div class="t-meta">จำนวน: <strong>${tr.count}</strong> นาย • HP ${tr.hp} • โจมตี ${tr.dmg}</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">${upgradeHtml}</div>
+    `;
+    grid.appendChild(card);
+  });
+
+  grid.querySelectorAll('[data-up]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tr = state.troops.find((x) => x.id === btn.dataset.up);
+      const target = state.troops.find((x) => x.id === tr.nextId);
+      if (!tr || !target || tr.count <= 0) return showToast('ไม่มีพลในสายนี้ให้เลื่อนยศ');
+      if (state.gold < tr.costUpgrade) return showToast('ทองไม่พอเลื่อนยศ');
+      state.gold -= tr.costUpgrade;
+      tr.count -= 1;
+      target.count += 1;
+      updateTopStats();
+      renderTroops();
+      spawnBattleUnits();
+      showToast(`เลื่อนยศเป็น ${target.name} สำเร็จ!`);
+    });
+  });
+}
+
+document.getElementById('btn-recruit-all').addEventListener('click', () => {
+  const total = state.troops.reduce((s, x) => s + x.count, 0);
+  if (total >= 40) return showToast('กองทัพเต็ม 40 นายแล้ว');
+  if (state.gold < 100) return showToast('ทองไม่พอเกณฑ์พล');
+  state.gold -= 100;
+  state.troops[0].count += 1;
+  updateTopStats();
+  renderTroops();
+  spawnBattleUnits();
+  showToast('เกณฑ์พลอาสาเพิ่ม 1 นาย');
+});
+
+// World Map UI & Raycasting
+function renderMapNodes() {
+  const wrap = document.getElementById('map-locations');
+  wrap.innerHTML = '';
+  MAP_NODES.forEach((n) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<strong>${n.name}</strong> <span style="float:right; color:var(--gold-bright);">${n.zone}</span>`;
+    btn.addEventListener('click', () => {
+      state.mapTarget = n.pos.clone();
+      targetRing.position.set(n.pos.x, 0.06, n.pos.z);
+      targetRing.visible = true;
+      showToast(`เดินทัพไปที่ ${n.name}`);
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+document.getElementById('btn-start-battle-from-map').addEventListener('click', () => {
+  state.hp = state.maxHp;
+  state.stamina = state.maxStamina;
+  spawnBattleUnits();
+  switchTab('battle');
+  showToast('เข้าสู่สมรภูมิ 3D! สั่งการทัพและฟันดาบได้เลย');
+});
+
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (state.tab === 'map' && e.target === canvas) {
+    const rect = canvas.getBoundingClientRect();
+    pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hits = raycaster.intersectObject(mapGround);
+    if (hits.length > 0) {
+      const pt = hits[0].point;
+      state.mapTarget = new THREE.Vector3(pt.x, 0, pt.z);
+      targetRing.position.set(pt.x, 0.06, pt.z);
+      targetRing.visible = true;
+    }
+  }
+});
+
+// ---------------- 3D Model File Loader (.zip / .glb / .gltf / .obj) ----------------
+const gltfLoader = new GLTFLoader();
+const objLoader = new OBJLoader();
+const fileInput = document.getElementById('model-file-input');
+
+document.getElementById('btn-load-3d').addEventListener('click', () => fileInput.click());
+
+function normalizeLoadedModel(obj, targetHeight = 2.0) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  const scale = targetHeight / maxDim;
+  obj.scale.setScalar(scale);
+
+  box.setFromObject(obj);
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  obj.position.x -= center.x;
+  obj.position.z -= center.z;
+  obj.position.y -= box.min.y;
+
+  obj.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+  return obj;
+}
+
+async function handleModelFile(file) {
+  if (!file) return;
+  const lower = file.name.toLowerCase();
+  showToast(`กำลังโหลดโมเดล ${file.name}...`);
+
+  try {
+    if (lower.endsWith('.zip')) {
+      if (typeof JSZip === 'undefined') {
+        showToast('ไม่พบไลบรารีแตกไฟล์ ZIP');
+        return;
+      }
+      const zip = await JSZip.loadAsync(file);
+      const blobUrls = {};
+      let gltfEntry = null;
+      let objEntry = null;
+
+      for (const [entryName, zipObj] of Object.entries(zip.files)) {
+        if (zipObj.dir) continue;
+        const clean = entryName.replace(/^\.?\//, '');
+        const blob = await zipObj.async('blob');
+        const url = URL.createObjectURL(blob);
+        blobUrls[clean] = url;
+        blobUrls[clean.split('/').pop()] = url;
+        if (clean.toLowerCase().endsWith('.gltf') || clean.toLowerCase().endsWith('.glb')) {
+          gltfEntry = { name: clean, blob };
+        } else if (clean.toLowerCase().endsWith('.obj')) {
+          objEntry = { name: clean, blob };
+        }
+      }
+
+      if (gltfEntry) {
+        const manager = new THREE.LoadingManager();
+        manager.setURLModifier((url) => {
+          const base = url.split('/').pop().split('?')[0];
+          return blobUrls[url] || blobUrls[base] || url;
+        });
+        const loader = new GLTFLoader(manager);
+        const arrayBuf = await gltfEntry.blob.arrayBuffer();
+        loader.parse(arrayBuf, '', (gltf) => {
+          const model = normalizeLoadedModel(gltf.scene, 2.05);
+          applyCustomHorseModel(model, file.name);
+        }, (err) => {
+          console.error(err);
+          showToast('อ่านไฟล์ GLTF ใน ZIP ไม่สำเร็จ');
+        });
+      } else if (objEntry) {
+        const text = await objEntry.blob.text();
+        const obj = objLoader.parse(text);
+        applyCustomHorseModel(normalizeLoadedModel(obj, 2.05), file.name);
+      } else {
+        showToast('ไม่พบไฟล์ .gltf, .glb หรือ .obj ใน ZIP');
+      }
+    } else if (lower.endsWith('.glb') || lower.endsWith('.gltf')) {
+      const buf = await file.arrayBuffer();
+      gltfLoader.parse(buf, '', (gltf) => {
+        applyCustomHorseModel(normalizeLoadedModel(gltf.scene, 2.05), file.name);
+      }, () => showToast('โหลดไฟล์ GLB/GLTF ไม่สำเร็จ'));
+    } else if (lower.endsWith('.obj')) {
+      const txt = await file.text();
+      const obj = objLoader.parse(txt);
+      applyCustomHorseModel(normalizeLoadedModel(obj, 2.05), file.name);
+    } else {
+      showToast('รองรับเฉพาะไฟล์ .zip, .glb, .gltf หรือ .obj');
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('เกิดข้อผิดพลาดในการโหลดโมเดล');
+  }
+}
+
+function applyCustomHorseModel(model, fileName) {
+  state.customHorseTemplate = model;
+  rebuildShowcaseMeshes();
+
+  battlePlayerRig.remove(battleHorseMesh);
+  battleHorseMesh = model.clone(true);
+  battlePlayerRig.add(battleHorseMesh);
+  syncBattleMountVisual();
+
+  showToast(`นำเข้าโมเดล ${fileName} สำเร็จแล้ว!`);
+}
+
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) {
+    handleModelFile(e.target.files[0]);
+    e.target.value = '';
+  }
+});
+
+// ---------------- Share Link ----------------
+document.getElementById('btn-share').addEventListener('click', async () => {
+  const url = window.location.href;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+      showToast('คัดลอกลิงก์หน้าเกมแล้ว ส่งให้เพื่อนได้เลย');
+    } else if (navigator.share) {
+      await navigator.share({ title: 'Calradia 3D', url });
+    } else {
+      showToast('ลิงก์: ' + url);
+    }
+  } catch {
+    showToast('คัดลอกลิงก์จากแถบที่อยู่ด้านบนได้เลย');
+  }
+});
+
+// ---------------- Battle Controls & Orders ----------------
+document.querySelectorAll('.order-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.order-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.order = btn.dataset.order;
+    showToast(`คำสั่งกองทัพ: ${btn.textContent}`);
+  });
+});
+
+document.getElementById('btn-mount-toggle').addEventListener('click', () => {
+  state.mounted = !state.mounted;
+  syncBattleMountVisual();
+  showToast(state.mounted ? 'ขึ้นขี่ม้าศึกแล้ว' : 'ลงจากม้าเดินเท้า');
+});
+
+document.getElementById('btn-cam-toggle').addEventListener('click', () => {
+  const order = ['third', 'first', 'top'];
+  const labels = { third: 'มุมมอง: บุคคลที่ 3', first: 'มุมมอง: บุคคลที่ 1', top: 'มุมมอง: บนแผนที่' };
+  const next = order[(order.indexOf(state.cameraMode) + 1) % order.length];
+  state.cameraMode = next;
+  document.getElementById('btn-cam-toggle').textContent = labels[next];
+});
+
+document.getElementById('btn-sprint').addEventListener('pointerdown', () => { state.sprinting = true; });
+document.getElementById('btn-sprint').addEventListener('pointerup', () => { state.sprinting = false; });
+document.getElementById('btn-sprint').addEventListener('pointerleave', () => { state.sprinting = false; });
+
+document.getElementById('btn-block').addEventListener('pointerdown', () => { state.blocking = true; showToast('กำลังตั้งการ์ด'); });
+document.getElementById('btn-block').addEventListener('pointerup', () => { state.blocking = false; });
+document.getElementById('btn-block').addEventListener('pointerleave', () => { state.blocking = false; });
+
+function triggerAttack() {
+  if (state.attackTimer > 0) return;
+  state.attackTimer = 0.35;
+  state.stamina = Math.max(0, state.stamina - 8);
+  enemies.forEach((en) => {
+    if (en.hp > 0 && en.mesh.position.distanceTo(battlePlayerRig.position) < 4.5) {
+      en.hp -= 28;
+      if (en.hp <= 0) {
+        en.mesh.rotation.z = Math.PI / 2;
+        en.mesh.position.y = 0.25;
+        state.gold += 85;
+        updateTopStats();
+      }
+    }
+  });
+}
+
+document.getElementById('btn-attack').addEventListener('click', triggerAttack);
+
+// Virtual Joystick
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+let joyActive = false;
+let joyVec = { x: 0, y: 0 };
+
+function updateJoystick(clientX, clientY) {
+  const rect = joyZone.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const maxR = rect.width * 0.4;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyVec.x = dx / maxR;
+  joyVec.y = dy / maxR;
+}
+
+joyZone.addEventListener('pointerdown', (e) => {
+  joyActive = true;
+  joyZone.setPointerCapture(e.pointerId);
+  updateJoystick(e.clientX, e.clientY);
+});
+
+joyZone.addEventListener('pointermove', (e) => {
+  if (!joyActive) return;
+  updateJoystick(e.clientX, e.clientY);
+});
+
+function resetJoystick() {
+  joyActive = false;
+  joyVec = { x: 0, y: 0 };
+  joyKnob.style.transform = 'translate(0px, 0px)';
+}
+joyZone.addEventListener('pointerup', resetJoystick);
+joyZone.addEventListener('pointercancel', resetJoystick);
+
+// Orbit Drag on Showcase
+let dragOrbit = false;
+let prevPointer = { x: 0, y: 0 };
+let showcaseYaw = 0.25;
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (showcaseGroup.visible && e.target === canvas) {
+    dragOrbit = true;
+    prevPointer = { x: e.clientX, y: e.clientY };
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!dragOrbit) return;
+  const dx = e.clientX - prevPointer.x;
+  prevPointer = { x: e.clientX, y: e.clientY };
+  showcaseYaw += dx * 0.01;
+  heroRig.rotation.y = showcaseYaw;
+});
+
+window.addEventListener('pointerup', () => { dragOrbit = false; });
+
+// Keyboard support for desktop testing
+const keys = {};
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'KeyT' && state.tab === 'battle') {
+    document.getElementById('btn-mount-toggle').click();
+  }
+  if (e.code === 'Space' && state.tab === 'battle') {
+    triggerAttack();
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+// ---------------- Animation Loop ----------------
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.getElapsedTime();
+
+  // Subtle idle breathing
+  if (!dragOrbit && showcaseGroup.visible) {
+    heroRig.position.y = Math.sin(elapsed * 2) * 0.02;
+  }
+
+  // World Map movement
+  if (worldGroup.visible) {
+    if (state.mapTarget) {
+      const dir = new THREE.Vector3().subVectors(state.mapTarget, state.mapPos);
+      dir.y = 0;
+      const dist = dir.length();
+      if (dist > 0.5) {
+        dir.normalize();
+        state.mapPos.addScaledVector(dir, 14 * dt);
+        playerMarker.position.x = state.mapPos.x;
+        playerMarker.position.z = state.mapPos.z;
+        playerMarker.rotation.y = Math.atan2(dir.x, dir.z);
+      } else {
+        state.mapTarget = null;
+        targetRing.visible = false;
+        state.day += 1;
+        updateTopStats();
+        showToast('เดินทางถึงจุดหมายแล้ว');
+      }
+    }
+    camera.position.set(state.mapPos.x, 38, state.mapPos.z + 32);
+    camera.lookAt(state.mapPos.x, 0, state.mapPos.z);
+  }
+
+  // Showcase Camera
+  if (showcaseGroup.visible) {
+    camera.position.set(0.35, 1.45, 4.6);
+    camera.lookAt(0.35, 1.05, 0);
+  }
+
+  // Battlefield Simulation & Camera
+  if (battleGroup.visible) {
+    let moveX = joyVec.x;
+    let moveZ = joyVec.y;
+    if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+    if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+
+    const len = Math.hypot(moveX, moveZ);
+    if (len > 0.05) {
+      const nx = moveX / Math.max(1, len);
+      const nz = moveZ / Math.max(1, len);
+      const baseSpeed = state.mounted ? 11.5 : 6.2;
+      const speed = (state.sprinting || keys['ShiftLeft']) && state.stamina > 2 ? baseSpeed * 1.45 : baseSpeed;
+      if ((state.sprinting || keys['ShiftLeft']) && state.stamina > 0) {
+        state.stamina = Math.max(0, state.stamina - 18 * dt);
+      }
+      battlePlayerRig.position.x += nx * speed * dt;
+      battlePlayerRig.position.z += nz * speed * dt;
+      battlePlayerRig.rotation.y = Math.atan2(nx, nz);
+
+      if (battleHorseMesh.userData && battleHorseMesh.userData.legs) {
+        battleHorseMesh.userData.legs.forEach((leg, idx) => {
+          leg.rotation.x = Math.sin(elapsed * 14 + idx * 1.6) * 0.45;
+        });
+      }
+    } else {
+      state.stamina = Math.min(state.maxStamina, state.stamina + 10 * dt);
+    }
+
+    if (state.attackTimer > 0) {
+      state.attackTimer -= dt;
+      if (battleHeroMesh.userData && battleHeroMesh.userData.armGroupR) {
+        battleHeroMesh.userData.armGroupR.rotation.x = -1.2 * Math.sin((state.attackTimer / 0.35) * Math.PI);
+      }
+    } else if (battleHeroMesh.userData && battleHeroMesh.userData.armGroupR) {
+      battleHeroMesh.userData.armGroupR.rotation.x = 0;
+    }
+
+    // Allies AI
+    allies.forEach((al) => {
+      if (al.hp <= 0) return;
+      if (state.order === 'follow') {
+        const goalX = battlePlayerRig.position.x + al.offsetX;
+        const goalZ = battlePlayerRig.position.z - al.offsetZ;
+        al.mesh.position.x += (goalX - al.mesh.position.x) * 3 * dt;
+        al.mesh.position.z += (goalZ - al.mesh.position.z) * 3 * dt;
+      } else if (state.order === 'charge') {
+        const livingEnemy = enemies.find((e) => e.hp > 0);
+        if (livingEnemy) {
+          const dVec = new THREE.Vector3().subVectors(livingEnemy.mesh.position, al.mesh.position);
+          if (dVec.length() > 2.2) {
+            dVec.normalize();
+            al.mesh.position.addScaledVector(dVec, 5.5 * dt);
+            al.mesh.rotation.y = Math.atan2(dVec.x, dVec.z);
+          } else {
+            livingEnemy.hp -= 12 * dt;
+            if (livingEnemy.hp <= 0) {
+              livingEnemy.mesh.rotation.z = Math.PI / 2;
+              livingEnemy.mesh.position.y = 0.25;
+            }
+          }
+        }
+      }
+    });
+
+    // Enemies AI
+    enemies.forEach((en) => {
+      if (en.hp <= 0) return;
+      const toPlayer = new THREE.Vector3().subVectors(battlePlayerRig.position, en.mesh.position);
+      const dist = toPlayer.length();
+      if (dist > 2.6 && dist < 45) {
+        toPlayer.normalize();
+        en.mesh.position.addScaledVector(toPlayer, 4.4 * dt);
+        en.mesh.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+      } else if (dist <= 2.6) {
+        en.atkCooldown -= dt;
+        if (en.atkCooldown <= 0) {
+          en.atkCooldown = 1.6;
+          const dmg = state.blocking ? 2 : 7;
+          state.hp = Math.max(0, state.hp - dmg);
+          if (state.hp <= 0) {
+            state.hp = state.maxHp;
+            battlePlayerRig.position.set(0, 0, 14);
+            showToast('ถูกโค่นในสนามรบ! ฟื้นฟูพลังชีวิตและเริ่มตั้งหลักใหม่');
+          }
+        }
+      }
+    });
+
+    // HUD Bars
+    document.getElementById('hp-text').textContent = `${Math.ceil(state.hp)} / ${state.maxHp}`;
+    document.getElementById('hp-bar').style.width = `${(state.hp / state.maxHp) * 100}%`;
+    document.getElementById('st-text').textContent = `${Math.ceil(state.stamina)} / ${state.maxStamina}`;
+    document.getElementById('st-bar').style.width = `${(state.stamina / state.maxStamina) * 100}%`;
+
+    // Battle Camera Modes
+    const py = state.mounted ? 2.2 : 1.7;
+    if (state.cameraMode === 'first') {
+      const fwd = new THREE.Vector3(Math.sin(battlePlayerRig.rotation.y), 0, Math.cos(battlePlayerRig.rotation.y));
+      camera.position.set(battlePlayerRig.position.x + fwd.x * 0.4, battlePlayerRig.position.y + py, battlePlayerRig.position.z + fwd.z * 0.4);
+      camera.lookAt(battlePlayerRig.position.x + fwd.x * 12, battlePlayerRig.position.y + py - 0.1, battlePlayerRig.position.z + fwd.z * 12);
+    } else if (state.cameraMode === 'top') {
+      camera.position.set(battlePlayerRig.position.x, 34, battlePlayerRig.position.z + 24);
+      camera.lookAt(battlePlayerRig.position.x, 0, battlePlayerRig.position.z);
+    } else {
+      const backX = battlePlayerRig.position.x - Math.sin(battlePlayerRig.rotation.y) * 7.5;
+      const backZ = battlePlayerRig.position.z - Math.cos(battlePlayerRig.rotation.y) * 7.5;
+      camera.position.lerp(new THREE.Vector3(backX, battlePlayerRig.position.y + 4.2, backZ), 0.14);
+      camera.lookAt(battlePlayerRig.position.x, battlePlayerRig.position.y + 1.5, battlePlayerRig.position.z);
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+renderCharacterUI();
+updateTopStats();
+switchTab('character');
+animate();
+</script>
+</body>
+</html>
